@@ -64,7 +64,7 @@ end
 # Returns (elapsed, iteration_count) for one mom_project! call
 function project_timed!(flow, pois, w, t, Δt)
     n0 = pois.n isa AbstractVector ? length(pois.n) : nothing
-    elapsed = timed_sync(() -> WaterLily.mom_project!(flow, pois, w, t; Δt))
+    elapsed = timed_sync(() -> WaterLily.mom_project!(flow, pois, w, t, Δt))
     iters = if pois.n isa AbstractVector
         vals = Int.(Array(pois.n))[(n0 + 1):end]
         isempty(vals) ? 0 : sum(vals)
@@ -91,7 +91,7 @@ function lp_profiled_step!(sim::WaterLily.AbstractSimulation, diag::StepDiagnost
     t₁ = t₀ + Δt
 
     # Predictor advection
-    advection = timed_sync(() -> WaterLily.mom_predict!(flow, t₀, t₁; Δt))
+    advection = timed_sync(() -> WaterLily.mom_predict!(flow, t₀, Δt))
 
     # Predictor projection
     isnan(diag.predictor_div_rms) && (diag.predictor_div_rms = divergence_rms!(flow, pois))
@@ -100,7 +100,7 @@ function lp_profiled_step!(sim::WaterLily.AbstractSimulation, diag::StepDiagnost
     push!(diag.predictor_iters, pred_iters)
 
     # Corrector advection
-    advection += timed_sync(() -> WaterLily.mom_correct!(flow, t₁; Δt))
+    advection += timed_sync(() -> WaterLily.mom_correct!(flow, t₁, Δt))
 
     # Corrector projection
     isnan(diag.corrector_div_rms) && (diag.corrector_div_rms = divergence_rms!(flow, pois))

@@ -21,22 +21,22 @@ end
 Base.getproperty(a::LilyFlow, name::Symbol) =
     name ∈ (:flow, :Δt) ? getfield(a, name) : getproperty(getfield(a, :flow), name)
 
-"""    mom_predict!(a::LilyFlow, t₀, t₁; Δt)
+"""    mom_predict!(a::LilyFlow, t₀, Δt)
 
 Semi-Lagrangian predictor: self-advect `u⁰` and apply BDIM blending.
 """
-function WaterLily.mom_predict!(a::LilyFlow{D}, t₀, t₁; Δt, udf=nothing, kwargs...) where D
+function WaterLily.mom_predict!(a::LilyFlow{D}, t₀, Δt; udf=nothing, kwargs...) where D
     isnothing(udf) || throw(ArgumentError("LilyFlow does not support `udf`"))
     advect!(a.f, a.u⁰, a.u⁰, Δt, a.V, a.perdir, a.ν)
     BDIM!(a)
 end
 
-"""    mom_correct!(a::LilyFlow, t; Δt)
+"""    mom_correct!(a::LilyFlow, t, Δt)
 
 Semi-Lagrangian corrector: advect `u⁰ - 0.5*dt*μ₀*∇p` under the averaged
 velocity `0.5*(u⁰+u_pred)` and apply BDIM blending. Overwrites `u⁰` with the advected source.
 """
-function WaterLily.mom_correct!(a::LilyFlow{D}, t; Δt, kwargs...) where D
+function WaterLily.mom_correct!(a::LilyFlow{D}, t, Δt; kwargs...) where D
     dt = Δt
     a.u .= (a.u .+ a.u⁰) ./ 2
     @loop a.u⁰[Ii] -= (dt / 2) * a.μ₀[Ii] * ∂(last(Ii), front(Ii), a.p) over Ii ∈ inside_u(size(a.p))

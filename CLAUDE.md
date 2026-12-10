@@ -13,7 +13,7 @@ This package extends the WaterLily.jl package with a semi-implicit time stepping
 ## Key Types
 
 - `LilyFlow{D,T,...} <: WaterLily.AbstractFlow{D,T}` — thin wrapper around `WaterLily.Flow`; overrides `mom_predict!`, `mom_correct!`, `CFL`, and `BDIM!` with semi-Lagrangian logic; stores the fixed `Δt` it returns from `CFL`; all other field access forwards to the inner `flow` via `getproperty`
-- `LilyPadSim` — plain function (constructor alias), not a struct; returns `WaterLily.Simulation` built with `flow_ctor=LilyFlow`
+- `LilyPadSim` — plain function (constructor alias), not a struct; returns `WaterLily.Simulation` built with a `flow_ctor` closure that passes `Δt` to `LilyFlow` (WaterLily keeps `Δt` in its `Clock` and does not pass it to `flow_ctor`)
 - `WaterLily.AbstractPoisson` / `MultiLevelPoisson` — reused unchanged for pressure projection
 
 ## Entry Points
@@ -75,8 +75,8 @@ Test suite runs on `Array` and/or `CuArray`, selected like WaterLily's `WATERLIL
 - On WL bumps, diff the overridden functions against upstream, not just their signatures
 
 ## Timestep Control
-- `Δt` is passed through `LilyPadSim(...; Δt=...)` → `WaterLily.Simulation` → `LilyFlow` → `Flow`
-- WaterLily keeps the time in `sim.clock`, an immutable `Clock` with `t`, `it`, `Δt` (next step) and `Δt⁰` (last step), with no time-step history; `Flow` holds none (WaterLily-jl/WaterLily.jl#426). `mom_step!(flow,pois,t,Δt)` passes `Δt` to the phases as a keyword and returns `CFL(flow)`, and `sim_step!` replaces the clock with `tick(clock,Δt)`
+- `Δt` is passed by `LilyPadSim(...; Δt=...)` to `WaterLily.Simulation` (for its `Clock`) and, in the `flow_ctor` closure, to `LilyFlow`
+- WaterLily keeps the time in `sim.clock`, an immutable `Clock` with `t`, `it`, `Δt` (next step) and `Δt⁰` (last step), with no time-step history; `Flow` holds none (WaterLily-jl/WaterLily.jl#426). `mom_step!(flow,pois,t,Δt)` passes `Δt` to the phases as their last positional argument and returns `CFL(flow)`, and `sim_step!` replaces the clock with `tick(clock,Δt)`
 - `CFL(a::LilyFlow)` returns the `Δt` stored in `LilyFlow` at construction, so the step stays fixed; a clock with another `Δt` lasts one step
 - There is no adaptive mode — the semi-Lagrangian scheme always runs at the user-supplied `Δt`
 
