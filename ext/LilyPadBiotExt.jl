@@ -19,7 +19,7 @@ CFL constraint from advection, so larger values trade accuracy for speed.
 - `symmetry`: tuple of symmetry-plane face indices (e.g. `(-2,)`)
 """
 function LilyPad.LilyBiotSim(dims, uBC, L; Δt=1.5, nonbiotfaces=(), fmm=true, symmetry=(), mem=Array, kwargs...)
-    WaterLily.Simulation(dims, uBC, L; flow_ctor=LilyFlow,
+    WaterLily.Simulation(dims, uBC, L; flow_ctor=(d, u; kw...) -> LilyFlow(d, u; Δt, kw...),
         pois_ctor=flow -> BiotSavartPoisson(flow; nonbiotfaces, fmm, symmetry, mem),
         Δt, mem, kwargs...)
 end

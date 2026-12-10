@@ -4,8 +4,6 @@ using LilyPad
 using Printf
 using Statistics
 
-import WaterLily: scale_u!
-
 # ---------------------------------------------------------------------------
 # Profiling helpers
 # ---------------------------------------------------------------------------
@@ -64,9 +62,9 @@ function divergence_rms!(flow, pois)
 end
 
 # Returns (elapsed, iteration_count) for one mom_project! call
-function project_timed!(flow, pois, w, t)
+function project_timed!(flow, pois, w, t, Δt)
     n0 = pois.n isa AbstractVector ? length(pois.n) : nothing
-    elapsed = timed_sync(() -> WaterLily.mom_project!(flow, pois, w, t))
+    elapsed = timed_sync(() -> WaterLily.mom_project!(flow, pois, w, t, Δt))
     iters = if pois.n isa AbstractVector
         vals = Int.(Array(pois.n))[(n0 + 1):end]
         isempty(vals) ? 0 : sum(vals)
@@ -85,32 +83,35 @@ function lp_profiled_step!(sim::WaterLily.AbstractSimulation, diag::StepDiagnost
 
     # Replicate mom_step! preamble: save u⁰ and zero interior u
     other = timed_sync(() -> begin
-        flow.u⁰ .= flow.u
-        scale_u!(flow, 0)
+        copyto!(flow.u⁰, flow.u)
+        fill!(flow.u, 0)
     end)
-    t₁ = sum(flow.Δt)
-    t₀ = t₁ - flow.Δt[end]
+    Δt = sim.clock.Δt
+    t₀ = WaterLily.time(sim)
+    t₁ = t₀ + Δt
 
     # Predictor advection
-    advection = timed_sync(() -> WaterLily.mom_predict!(flow, t₀, t₁))
+    advection = timed_sync(() -> WaterLily.mom_predict!(flow, t₀, Δt))
 
     # Predictor projection
     isnan(diag.predictor_div_rms) && (diag.predictor_div_rms = divergence_rms!(flow, pois))
-    pred_proj, pred_iters = project_timed!(flow, pois, 1, t₁)
+    pred_proj, pred_iters = project_timed!(flow, pois, 1, t₁, Δt)
     projection = pred_proj
     push!(diag.predictor_iters, pred_iters)
 
     # Corrector advection
-    advection += timed_sync(() -> WaterLily.mom_correct!(flow, t₁))
+    advection += timed_sync(() -> WaterLily.mom_correct!(flow, t₁, Δt))
 
     # Corrector projection
     isnan(diag.corrector_div_rms) && (diag.corrector_div_rms = divergence_rms!(flow, pois))
-    corr_proj, corr_iters = project_timed!(flow, pois, 2, t₁)
+    corr_proj, corr_iters = project_timed!(flow, pois, 2, t₁, Δt)
     projection += corr_proj
     push!(diag.corrector_iters, corr_iters)
 
-    # Timestep push (CFL override returns Δt[end] unchanged for LilyFlow)
-    other += timed_sync(() -> push!(flow.Δt, WaterLily.CFL(flow)))
+    # Advance the time as sim_step! does (CFL override returns Δt unchanged for LilyFlow)
+    other += timed_sync(() -> begin
+        sim.clock = WaterLily.tick(sim.clock, WaterLily.CFL(flow))
+    end)
 
     return StepProfile(advection, projection, other)
 end
@@ -123,7 +124,7 @@ function run_profiled_window!(sim; t_end=50.0)
     profile = StepProfile()
     diag = StepDiagnostics()
     t0 = sim_time(sim)
-    s0 = length(sim.flow.Δt)
+    s0 = sim.clock.it
 
     CUDA.synchronize()
     elapsed = @elapsed begin
@@ -134,7 +135,7 @@ function run_profiled_window!(sim; t_end=50.0)
     end
 
     advanced = sim_time(sim) - t0
-    steps = length(sim.flow.Δt) - s0
+    steps = sim.clock.it - s0
     return elapsed, advanced, steps, profile, diag
 end
 
