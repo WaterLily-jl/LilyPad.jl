@@ -12,7 +12,7 @@ This package extends the WaterLily.jl package with a semi-implicit time stepping
 
 ## Key Types
 
-- `LilyFlow{D,T,...} <: WaterLily.AbstractFlow{D,T}` — thin wrapper around `WaterLily.Flow`; overrides `mom_predict!`, `mom_correct!`, `CFL`, and `BDIM!` with semi-Lagrangian logic; all field access forwards to the inner `flow` via `getproperty`/`setproperty!`
+- `LilyFlow{D,T,...} <: WaterLily.AbstractFlow{D,T}` — thin wrapper around `WaterLily.Flow`; overrides `mom_predict!`, `mom_correct!`, `CFL`, and `BDIM!` with semi-Lagrangian logic; stores the fixed `Δt` it returns from `CFL`; all other field access forwards to the inner `flow` via `getproperty`
 - `LilyPadSim` — plain function (constructor alias), not a struct; returns `WaterLily.Simulation` built with `flow_ctor=LilyFlow`
 - `WaterLily.AbstractPoisson` / `MultiLevelPoisson` — reused unchanged for pressure projection
 
@@ -24,7 +24,7 @@ This package extends the WaterLily.jl package with a semi-implicit time stepping
 ## Source Layout
 
 - `src/LilyPad.jl` — module entry point; `LilyPadSim` constructor alias, includes, exports
-- `src/LilyFlow.jl` — `LilyFlow` struct + `getproperty`/`setproperty!` forwarding + `mom_predict!` / `mom_correct!` / `CFL` / `BDIM!` overrides
+- `src/LilyFlow.jl` — `LilyFlow` struct + `getproperty` forwarding + `mom_predict!` / `mom_correct!` / `CFL` / `BDIM!` overrides
 - `src/SemiAdvect.jl` — `departure` (RK2, linear `vinterp` per face) and `advect!` (quadratic `quad` sample at the departure point, with viscous smoothing)
 - `src/util.jl` — `vinterp` and `quad` interpolation helpers
 - `ext/LilyPadBiotExt.jl` — `LilyBiotSim` for BiotSavartBCs domains
@@ -67,7 +67,7 @@ Test suite runs on `Array` and/or `CuArray`, selected like WaterLily's `WATERLIL
 ## Scheme Notes (Semi-Lagrangian two-step)
 - Predictor: transport `uⁿ` along `uⁿ` over `Δt`, BDIM, project. Corrector: transport `uⁿ - (Δt/2)μ₀∇p` along `(uⁿ+u_pred)/2`, BDIM, project. Two projections per step, like WL
 - Viscosity diffuses each departure sample with `quad` variance `2νΔt` (predictor and corrector); weights stay positive for `νΔt ≤ 1/3`, which the constructor checks
-- No CFL constraint from advection; `CFL(flow::LilyFlow)` returns `Δt[end]` unchanged to keep the step fixed
+- No CFL constraint from advection; `CFL(flow::LilyFlow)` returns `Δt` unchanged to keep the step fixed
 - `Δt` set at construction time is the user knob for speed/accuracy tradeoff; larger `Δt` is faster but less accurate
 - Domain BCs are applied in WL's `mom_project!`, not in `mom_predict!`/`mom_correct!`
 - `g` and `udf` throw
@@ -76,7 +76,8 @@ Test suite runs on `Array` and/or `CuArray`, selected like WaterLily's `WATERLIL
 
 ## Timestep Control
 - `Δt` is passed through `LilyPadSim(...; Δt=...)` → `WaterLily.Simulation` → `LilyFlow` → `Flow`
-- `CFL(a::LilyFlow)` returns `a.Δt[end]` unchanged so `mom_step!`'s single `push!(Δt, CFL(a))` keeps the step fixed
+- WaterLily keeps the time in `sim.clock`, an immutable `Clock` with `t`, `it`, `Δt` (next step) and `Δt⁰` (last step), with no time-step history; `Flow` holds none (WaterLily-jl/WaterLily.jl#426). `mom_step!(flow,pois,t,Δt)` passes `Δt` to the phases as a keyword and returns `CFL(flow)`, and `sim_step!` replaces the clock with `tick(clock,Δt)`
+- `CFL(a::LilyFlow)` returns the `Δt` stored in `LilyFlow` at construction, so the step stays fixed; a clock with another `Δt` lasts one step
 - There is no adaptive mode — the semi-Lagrangian scheme always runs at the user-supplied `Δt`
 
 ## Legacy Timestep Reference
