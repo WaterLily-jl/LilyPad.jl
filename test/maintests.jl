@@ -101,7 +101,7 @@ end
         flow = LilyFlow(N, U; mem, T=Float32)
         pois = MultiLevelPoisson(flow.p, flow.μ₀, flow.σ)
 
-        WaterLily.mom_step!(flow, pois)
+        WaterLily.mom_step!(flow, pois, 0, flow.Δt)
 
         # Uniform flow should stay close to a fixed point after one full step.
         @test L₂(flow.u[:, :, 1] .- U[1]) < 2f-5
@@ -112,7 +112,7 @@ end
         @test maximum(abs.(Array(flow.σ)[inside(flow.p)])) < 1f-3
 
         # Second step: velocity must stay near U.
-        WaterLily.mom_step!(flow, pois)
+        WaterLily.mom_step!(flow, pois, flow.Δt, flow.Δt)
         @test L₂(flow.u[:, :, 1] .- U[1]) < 2f-5
         @test L₂(flow.u[:, :, 2] .- U[2]) < 1f-5
     end
@@ -139,7 +139,7 @@ end
         sim_step!(ref)
 
         @test sim_time(sim) > 0
-        @test length(sim.flow.Δt) == 2
+        @test sim.clock.it == 1 && sim.clock.Δt == sim.clock.Δt⁰ == 0.25f0
         @test L₂(sim.flow.u[:, :, 1] .- ref.flow.u[:, :, 1]) < 1f-4
         @test L₂(sim.flow.u[:, :, 2] .- ref.flow.u[:, :, 2]) < 1f-4
 
