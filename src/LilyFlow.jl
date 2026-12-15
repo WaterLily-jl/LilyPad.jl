@@ -40,7 +40,7 @@ velocity `0.5*(u⁰+u_pred)` and apply BDIM blending. Overwrites `u⁰` with the
 function WaterLily.mom_correct!(a::LilyFlow{D}, t; kwargs...) where D
     dt = a.Δt[end]
     a.u .= (a.u .+ a.u⁰) ./ 2
-    @loop a.u⁰[Ii] -= (dt / 2) * a.μ₀[Ii] * ∂(last(Ii), front(Ii), a.p) over Ii ∈ inside_u(size(a.p))
+    @loop a.u⁰[Ii] -= (dt / 2) * a.μ₀[Ii] * ∂(last(Tuple(Ii)), front(Ii), a.p) over Ii ∈ inside_u(size(a.p))
     perBC!(a.u⁰, a.perdir)
     advect!(a.f, a.u⁰, a.u, dt, a.V, a.perdir, a.ν)
     BDIM!(a)
