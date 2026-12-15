@@ -11,8 +11,8 @@ Semi-Lagrangian simulation with Biot-Savart boundary conditions for unbounded ex
 Combines `LilyFlow` (semi-Lagrangian advection) with `BiotSavartPoisson` (pressure solver).
 Accepts the same arguments as `WaterLily.Simulation`.
 
-The time step `Δt` is fixed for the whole run and is the primary method knob: the semi-Lagrangian
-scheme has no CFL constraint from advection, so larger values trade accuracy for speed. It needs `νΔt ≤ 1/3`.
+The timestep `Δt` is the primary method knob: the semi-Lagrangian scheme has no
+CFL constraint from advection, so larger values trade accuracy for speed.
 
 - `nonbiotfaces`: tuple of face indices to exclude from Biot-Savart BCs (e.g. `(-2,)`)
 - `fmm`: use the Fast Multi-level Method (`true`, default) or tree-sum (`false`)

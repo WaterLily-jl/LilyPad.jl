@@ -7,10 +7,6 @@ import WaterLily: @loop, inside_u, ∂, μddn, perBC!
 Thin wrapper around `WaterLily.Flow` that overrides `mom_predict!`, `mom_correct!`
 `BDIM!` and `CFL` with semi-Lagrangian advection functions, stable for `νΔt ≤ 1/3`.
 `g` and `udf` throw.
-
-The time step `Δt` is fixed: it is stored when the flow is built, where `νΔt ≤ 1/3` is checked,
-and `CFL` returns it after every step. `WaterLily.Simulation` does not pass its `Δt` to `flow_ctor`,
-so give the same `Δt` to both, as `LilyPadSim` does.
 """
 struct LilyFlow{D, T, Sf<:AbstractArray{T}, Vf<:AbstractArray{T}, Tf<:AbstractArray{T}, Lf} <: AbstractFlow{D,T}
     flow :: Flow{D,T,Sf,Vf,Tf,Lf}
