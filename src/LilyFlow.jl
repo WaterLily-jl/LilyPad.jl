@@ -1,15 +1,15 @@
 import WaterLily: @loop, inside_u, ∂, μddn, perBC!
 
 """
-    LilyFlow{D,T,...} <: WaterLily.AbstractFlow{D,T}
+    LilyFlow{D,T,F<:AbstractFlow{D,T}} <: WaterLily.AbstractFlow{D,T}
     LilyFlow(dims, uBC; Δt=0.25, kwargs...)
 
-Thin wrapper around `WaterLily.Flow` that overrides `mom_predict!`, `mom_correct!`
+Thin wrapper around a WaterLily flow (a `WaterLily.Flow` by default) that overrides `mom_predict!`, `mom_correct!`
 `BDIM!` and `CFL` with semi-Lagrangian advection functions, stable for `νΔt ≤ 1/3`.
 `g` and `udf` throw.
 """
-struct LilyFlow{D, T, Sf<:AbstractArray{T}, Vf<:AbstractArray{T}, Tf<:AbstractArray{T}, Lf} <: AbstractFlow{D,T}
-    flow :: Flow{D,T,Sf,Vf,Tf,Lf}
+struct LilyFlow{D, T, F<:AbstractFlow{D,T}} <: AbstractFlow{D,T}
+    flow :: F
     Δt :: T # fixed time step, returned by `CFL`
 end
 function LilyFlow(args...; Δt=0.25, kwargs...)
