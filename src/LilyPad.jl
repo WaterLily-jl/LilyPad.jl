@@ -13,8 +13,8 @@ include("LilyFlow.jl")
 Semi-Lagrangian simulation. Accepts the same arguments as `WaterLily.Simulation`.
 Returns a `WaterLily.Simulation` backed by a `LilyFlow`.
 
-The timestep `Δt` is the primary method knob: the semi-Lagrangian scheme has no
-CFL constraint from advection, so larger values trade accuracy for speed.
+The time step `Δt` is fixed for the whole run and is the primary method knob: the semi-Lagrangian
+scheme has no CFL constraint from advection, so larger values trade accuracy for speed. It needs `νΔt ≤ 1/3`.
 """
 LilyPadSim(dims, uBC, L; Δt=1.5, kwargs...) =
     WaterLily.Simulation(dims, uBC, L; flow_ctor=(d, u; kw...) -> LilyFlow(d, u; Δt, kw...), Δt, kwargs...)

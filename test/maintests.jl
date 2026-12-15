@@ -153,6 +153,7 @@ end
         k = 2f0π / L; tgv(i, x) = i == 1 ? -sin(k * x[1]) * cos(k * x[2]) : cos(k * x[1]) * sin(k * x[2])
         sim = LilyPadSim(N, (0, 0), L; U=1, u0=tgv, perdir=(1, 2), Δt=0.5, T=Float32, mem=f); u0 = Array(sim.flow.u)
         foreach(_ -> sim_step!(sim), 1:10)
+        @test sim.clock.t == 5 && sim.clock.Δt == sim.flow.Δt == 0.5f0 # the step stays at the given Δt
         @test maximum(abs.(Array(sim.flow.u) .- u0)[2:L+1, 2:L+1, :]) < 2f-2
     end
 end
